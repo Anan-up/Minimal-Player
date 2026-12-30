@@ -1,4 +1,20 @@
-[English](README.md) | [简体中文](README_Simplified_Chinese.md) | [繁體中文](README_Classical_Chinese.md)
+<p align="center">
+  <img width="100%" src="https://repository-images.githubusercontent.com/1354190435/a6999f82-41f5-4cfc-a178-1936bd04d854" alt="Minimal Player · Anan Island pixel art">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Built%20with-HTML-32699a?style=flat-square&amp;labelColor=1e3553" alt="Built with · HTML">
+  <img src="https://img.shields.io/badge/Playback-Local%20only-137768?style=flat-square&amp;labelColor=1e3553" alt="Playback · Local only">
+</p>
+
+<p align="center">
+  <strong><a href="#user-content-guide">Guide</a> · <a href="index.html">Source</a> · <a href="LICENSE">License</a> · <a href="https://github.com/Anan-up#user-content-01-studio">Anan Island</a></strong><br>
+  <sub>English · <a href="README_Simplified_Chinese.md">Simplified Chinese</a> · <a href="README_Classical_Chinese.md">Traditional Chinese</a></sub>
+</p>
+
+> **Design note** · The waveform doubles as the seek bar. Click a peak to jump straight to it, with no need to line it up against a separate timeline.
+
+<a name="guide"></a>
 
 # Minimal Player
 
