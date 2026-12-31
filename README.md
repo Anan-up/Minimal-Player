@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="#user-content-guide">Guide</a> · <a href="index.html">Source</a> · <a href="LICENSE">License</a> · <a href="https://github.com/Anan-up#user-content-01-studio">Anan Island</a></strong><br>
+  <strong><a href="https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/index.html">Download v0.2</a> · <a href="#user-content-guide">Guide</a> · <a href="index.html">Source</a> · <a href="LICENSE">License</a> · <a href="https://github.com/Anan-up#user-content-01-studio">Anan Island</a></strong><br>
   <sub>English · <a href="README_Simplified_Chinese.md">Simplified Chinese</a> · <a href="README_Classical_Chinese.md">Traditional Chinese</a></sub>
 </p>
 
@@ -16,62 +16,67 @@
 
 <a name="guide"></a>
 
-# Minimal Player
+# Minimal Player v0.2
 
-> A single-file, zero-dependency, fully local web audio & video player. All decoding and playback happen inside the browser — **nothing is ever uploaded**.
+Play local audio and video in a single HTML file. Your browser handles decoding and playback. **Your files stay on your device.**
+
+[Download the player](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/index.html) · [Full project ZIP](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/Minimal-Player-v0.2.zip) · [Release notes](https://github.com/Anan-up/Minimal-Player/releases/tag/v0.2)
+
+### What's new in v0.2
+
+- Drag the waveform to preview a timestamp. Playback jumps only when you release.
+- Use keyboard shortcuts and keep playback controls available in fullscreen.
+- Switch files without stacking up waveform decodes. Short peaks remain visible on narrow screens, and resizing preserves progress on long tracks.
 
 ## Quick Start
 
-1. Open `index.html` directly in a browser (just double-click it — no server, no build step, no network required).
-2. **Drag audio/video files into the play area**, or click "+ Choose File" in the top-right corner.
-3. Play/pause: click the play button, or click on the video surface.
+1. Save `index.html` and open it in a modern browser. If you downloaded the ZIP, extract it first. No server, build step or network connection is required.
+2. Drop a file onto the play area, click the record, or use **选择文件** (Choose file) in the top right.
+3. Click Play, the record or the video to start. Click again to pause.
+4. Click the waveform to jump. Drag to preview a time and release to seek once.
 
-> Files are only loaded when dropped onto the **play area**. Dropping them anywhere else on the page does nothing — and it won't let the browser open the file directly and replace the page either.
+![Minimal Player with the local file selector](player.png)
 
-## Features at a Glance
+## Controls
 
-| Feature | Description |
+| Action | How to use it |
 | --- | --- |
-| Play / Pause | Play button or click the video surface; the icon has a subtle scale feedback |
-| Waveform + Seek | Shows the audio waveform and playback progress; **click anywhere on the waveform to seek** (the waveform bar is the only progress bar on the page) |
-| Real-time Spectrum | Audio files show a real-time bar spectrum in the play area; falls back to a static low-amplitude waveform when paused/idle |
-| Playback Speed | 0.5× / 0.75× / 1.0× / 1.25× / 1.5× / 2.0× / 3.0×, persists across file changes |
-| Volume / Mute | Volume 0–1; muting collapses the volume slider and boost group, clicking the speaker restores them |
-| Volume Boost | 1.0×–10.0× gain, followed by a peak limiter (can be disabled independently) |
-| Fullscreen | Enlarges the play area to fullscreen, press Esc to exit |
-| Drag & Drop Loading | Drop onto the play area to load, with a dashed highlight feedback |
+| Play or pause | Space or K |
+| Back or forward 5 seconds | ← or → |
+| Volume | ↓ or ↑ in 5% steps, or drag the volume slider |
+| Mute or restore | M or the speaker button. Muting hides the volume and boost controls. |
+| Fullscreen | F toggles the player and its controls. Esc exits fullscreen. |
+| Shortcut guide | Press ? or click **快捷键** |
+| Speed | Choose 0.5× to 3×. The rate carries over to the next file. |
+| Boost | The sliders button opens the 1× to 10× gain control and a separate limiter switch. |
 
-## Supported Formats
+Focused buttons, sliders and the speed selector keep their native keyboard actions. Use K to toggle playback while a button has focus. The player opens one local file at a time. Dropping files outside the play area leaves playback unchanged.
 
-- **Video**: MP4 / M4V / WebM / MOV / MKV / AVI / FLV / WMV / MPEG / TS / 3GP / OGV / RMVB / VOB
-- **Audio**: MP3 / WAV / FLAC / M4A / AAC / OGG / OPUS / WMA / AIFF / ALAC / APE
+## Format support
 
-> Whether a file ultimately plays depends on the **browser's** decoding capability. Containers such as MKV / AVI / RMVB in the list above usually can't be decoded by Chrome / Edge — in that case a clear message is shown rather than leaving you with a black screen.
+Common video containers include MP4, WebM and MOV. Common audio formats include MP3, WAV, FLAC, M4A, AAC, OGG and Opus. Actual support depends on the browser and codecs. If a file fails to open, click the error message or drop a different file onto the play area.
 
-## Implementation Notes
+## Playback and waveform details
 
-1. **Single file, zero dependencies**: CSS and vanilla JS are all inlined, there are no external requests, and it works fully offline.
-2. **File type detection**: MIME is checked first; when the browser can't provide a MIME (e.g. `.mkv`), it falls back to extension-based detection — otherwise a video would be treated as audio and its picture hidden.
-3. **The waveform is decoded asynchronously**, therefore:
-   - An incrementing `loadToken` invalidates in-flight decode results, so a stale file's waveform can't overwrite the new one;
-   - The `AudioContext` used for decoding is always closed in a `finally` block, preventing accumulation until no more can be created;
-   - **There's a gate**: files > 256MB, or longer than 30 minutes, skip full-track decoding entirely. The PCM size of full-track decoding grows linearly with duration (1 hour of 48k stereo ≈ 1.3GB); in testing, a 34-minute / 530MB video ran `decodeAudioData` for 75 seconds without returning, and it also reads the entire file into memory. After skipping, the waveform area degrades into a plain progress bar — **still clickable to seek**.
-4. **Volume**: directly uses `video.volume` / `video.muted` (in testing, both still take effect after hooking up Web Audio); the gain node is only responsible for "boost" and does no secondary attenuation.
-5. **The limiter** is on by default, with a −1dB threshold and a 20:1 ratio — it only clips peaks without compressing normal volume.
-6. **Spectrum**: `fftSize = 256` (128 frequency bins), fast attack and slow decay to avoid jitter.
-7. **HiDPI**: canvas dimensions are compared *after* rounding according to `dpr`. Comparing floating-point values like `clientWidth * dpr` means they never match at non-integer scale factors such as 125% / 150%, resulting in the canvas being reset every frame (reallocate + clear) — measured at dpr=1.25, it reset 59 times per second; after the fix, 0 times.
+- The player uses inline CSS and JavaScript and a local object URL. It revokes the previous URL when switching files. Video dimensions from the browser correct the initial MIME type or filename guess.
+- The waveform shows the maximum amplitude from all channels, including the final samples. On small screens each bar keeps the highest peak in its range.
+- Only one waveform decode runs at a time. A new selection replaces any queued request. The scan yields to the browser between batches. A stale result cannot replace the current waveform.
+- The decoder waits for a valid duration and skips files over 256 MiB or 30 minutes. Long files and videos without audio retain a seekable timeline when their duration is known.
+- Audio playback displays a live spectrum at up to about 30 frames per second. The animation stops on pause and in hidden tabs. The optional gain control uses Web Audio. The limiter starts enabled at −1 dB with a 20:1 ratio.
 
-## Known Behaviors (Intentional, Not Bugs)
+## Optional browser tests
 
-- **Slight UI lag after seeking**: after clicking the waveform, the time digits and progress bar only refresh once the browser's seek completes; large files may lag by a few hundred milliseconds (browser behavior — no optimistic update was done to avoid inconsistency with the actual picture).
-- **Volume slider and boost group collapse when muted**: only the speaker button remains; one click restores them.
-- **Fullscreen only enlarges the play area**, the control bar is not included in the fullscreen view; press Esc to exit.
-- **Very long/large media has no waveform**: see the gate note above; in that case the waveform area is a static scale, but clicking still seeks.
-- No keyboard shortcuts (space to play/pause, etc.), and no built-in playlist.
+The tests use Node.js and Playwright. They generate audio fixtures in memory. From the repository root, install the test tools once and run the suite.
 
-## Fix Log for This Round
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node --test tests/player.cjs
+```
 
-A full review of an earlier version (real-device testing with headless Edge + CDP, covering audio/video, no-audio-track, corrupted files, very long videos, multiple viewports and scale factors) fixed 9 issues in total:
+To use an installed Microsoft Edge instead, set `BROWSER_CHANNEL=msedge` before running the tests and skip the Chromium installation.
+
+## Earlier fixes
 
 | # | Issue | Symptom |
 | --- | --- | --- |
@@ -85,14 +90,6 @@ A full review of an earlier version (real-device testing with headless Edge + CD
 | 8 | Progress highlight lit the first bar at 0% | Changed the comparison from `i/n` to `(i+1)/n` (bar i covers `[i/n, (i+1)/n]`) |
 | 9 | Canvas dimensions reset every frame under HiDPI | At non-integer dpr it reset 59 times per second (reallocate + clear); after rounding the comparison, 0 times |
 
-## Browser Compatibility
-
-Modern versions of Chrome / Edge / Firefox / Safari. Everything used is a standard API: `<video>`, Canvas 2D, Web Audio (`AnalyserNode` / `GainNode` / `DynamicsCompressorNode`), `Fullscreen API`, `URL.createObjectURL`, `File.arrayBuffer`.
-
----
-Project screenshot
-![Project screenshot](player.png)
----
 ## License
 
 [MIT](LICENSE)

@@ -3,266 +3,382 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>极简播放器</title>
+<title>极简播放器 · Minimal Player</title>
 <style>
   :root{
-    --bg:#ffffff;
-    --fg:#111111;
-    --muted:#9aa0a6;
-    --line:#ececec;
-    --fill:#111111;
-    --track:#ededed;
-    --radius:14px;
+    --bg:#f7f7f5;
+    --paper:#fff;
+    --fg:#21211f;
+    --muted:#6e6e69;
+    --line:#e5e5e1;
+    --track:#e0e0dc;
+    --accent:#f35c29;
+    --radius:22px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
+  [hidden]{display:none!important}
   body{
-    background:var(--bg);
-    color:var(--fg);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",Helvetica,Arial,sans-serif;
+    min-height:100vh;min-height:100svh;
+    display:flex;
+    padding:32px 24px;
+    background:var(--bg);color:var(--fg);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
     -webkit-font-smoothing:antialiased;
-    display:flex;
-    padding:32px 20px;
   }
-  /* 居中交给 margin:auto：内容比视口高时，auto 外边距会归零改为顶部对齐。
-     若用 align-items:center 居中，溢出部分会被推到视口上方且无法滚动到，顶部内容直接丢失。 */
-  .app{
-    width:100%;
-    max-width:760px;
-    margin:auto;
-    background:var(--bg);
+  button,select,input{color:inherit;font:inherit;cursor:pointer}
+  button{border:0;background:none}
+  button:disabled,input:disabled,select:disabled{cursor:default}
+  :focus-visible{outline:3px solid #d74a1b;outline-offset:3px}
+  svg{display:block;flex:none}
+  .app{width:100%;max-width:840px;min-width:0;margin:auto}
+  .topbar,.brand,.filebtn,.foot,.foot span,.help,.meta,.controls,.volume,.boost-panel,.dialog-head{
+    display:flex;align-items:center;
   }
-  .topbar{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    margin-bottom:18px;
+  .topbar,.meta,.foot,.dialog-head{justify-content:space-between}
+  .topbar{margin:0 2px 20px}
+  .brand{font-size:19px;letter-spacing:.03em;gap:10px}
+  .brand svg{color:var(--accent)}
+  .brand span{font-size:14px;font-weight:400;color:var(--muted);letter-spacing:.01em}
+  .filebtn{
+    background:var(--fg);color:white;
+    border-radius:30px;padding:10px 19px;gap:7px;font-weight:500;
   }
-  .brand{
-    font-size:15px;
-    font-weight:600;
-    letter-spacing:.5px;
+  .filebtn:hover{background:#393936}
+  .player{
+    overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--paper);box-shadow:0 12px 36px -16px #26251d1c,0 2px 4px #26251d04;
   }
-  .brand .dot{color:var(--muted);font-weight:400;margin-left:6px}
-  .filelabel{
-    font-size:13px;
-    color:var(--muted);
-    border:1px solid var(--line);
-    border-radius:999px;
-    padding:7px 16px;
-    cursor:pointer;
-    transition:border-color .15s,color .15s;
-    user-select:none;
-    white-space:nowrap;
-  }
-  .filelabel:hover{border-color:#cfcfcf;color:var(--fg)}
 
-  /* 拖拽区 / 舞台 */
+  /* 播放区。空闲时的唱片和刻纹均由 CSS 绘制。 */
   .stage{
-    position:relative;
-    border:1px solid var(--line);
-    border-radius:var(--radius);
-    background:var(--bg);
-    overflow:hidden;
-    aspect-ratio:16/9;
-    display:flex;
-    align-items:center;
-    justify-content:center;
+    position:relative;isolation:isolate;overflow:hidden;
+    width:100%;min-width:0;aspect-ratio:16/9;min-height:270px;
+    background:radial-gradient(ellipse at 50% 45%,#fff 12%,#fafaf8 75%,#f8f8f6);
   }
-  .stage.drag{outline:2px dashed #111;outline-offset:-8px}
-  .stage.full{border:none;border-radius:0}
-  .stage.full video{width:100%;height:100%;border-radius:0}
-  video{width:100%;height:100%;display:block;background:#000;border-radius:var(--radius);object-fit:contain}
-  #spectrum{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:default}
-  .placeholder{
-    text-align:center;
-    color:var(--muted);
-    padding:30px;
-    user-select:none;
+  .stage::before{
+    content:"";position:absolute;inset:0;z-index:-1;
+    background:radial-gradient(#24241e14 .8px,transparent .9px) center/16px 16px;
+    mask-image:radial-gradient(ellipse,transparent 20%,black 92%);
   }
-  .placeholder svg{display:block;margin:0 auto 14px;opacity:.5}
-  .placeholder .hint{font-size:13px;line-height:1.7}
-  .placeholder .big{font-size:15px;color:var(--fg);margin-bottom:6px}
-  .hidden{display:none!important}
+  .stage:has(video:not([hidden])){min-height:0}
+  .stage.drag::after{
+    content:"";position:absolute;inset:8px;pointer-events:none;
+    border:2px dashed var(--accent);border-radius:15px;background:#ff672715;
+  }
+  video,.surface{display:block;width:100%;height:100%;position:absolute;inset:0}
+  video{background:#000;object-fit:contain;cursor:pointer}
+  .surface{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    outline-offset:-5px;user-select:none;
+  }
+  .art{width:86%;max-width:600px;height:clamp(94px,17vw,152px);position:relative;display:grid;place-items:center}
+  #spectrum{position:absolute;inset:0;width:100%;height:100%}
+  .record{
+    position:relative;height:100%;aspect-ratio:1;border-radius:50%;
+    background:
+      repeating-radial-gradient(circle closest-side,#ffffff10 0 .55px,transparent .85px 2.8px),
+      conic-gradient(from 132deg,#161616,#484846 9%,#1e1e1c 17%,#111 29%,#2e2e2c 39%,#131312 50%,#4e4e4d 60%,#1b1b1a 70%,#101010 80%,#31312f 90%,#161616);
+    box-shadow:inset 0 0 0 2px #222,0 9px 14px -7px #24170e55,0 20px 35px -16px #24170e35;
+    display:grid;place-items:center;transition:transform .2s;
+  }
+  .record::before,.record::after{content:"";position:absolute;aspect-ratio:1;border-radius:50%}
+  .record::before{
+    width:39%;background:var(--accent);box-shadow:0 0 0 4px #1d1c1b,0 0 0 5px #ffffff18;
+  }
+  .record::after{width:5%;background:var(--paper);box-shadow:0 0 0 1px #0002,0 0 0 9px #ffffff24}
+  .surface:hover .record{transform:translateY(-3px)}
+  .placeholder{display:grid;gap:8px;margin:28px 16px 0}
+  .big{font-size:21px;font-weight:600;letter-spacing:.035em}
+  .hint{color:var(--muted);font-size:13px;letter-spacing:.02em;text-wrap:balance}
+  .surface.audio .art{width:94%;max-width:none;height:52%;max-height:48vw}
+  .surface.failed .record,.surface.failed canvas{display:none}
+  .surface.failed .art{height:auto}
+  .surface.failed .art::before{
+    content:"!";font-size:28px;border-radius:50%;width:58px;line-height:58px;
+    background:#fff0e7;color:#b53e14;font-weight:600;
+  }
 
-  /* 波形 */
-  .wavewrap{margin-top:14px;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
-  .wavewrap .meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted);gap:10px}
-  .wavewrap .name{color:var(--fg);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);flex:0 0 auto}
-  canvas{display:block;width:100%;height:88px;cursor:pointer}
+  /* 波形也是原生时间滑块的可视部分。 */
+  .deck{border-top:1px solid var(--line);padding:18px 26px}
+  .wavewrap{margin:2px 0 12px}
+  .meta{gap:12px;font-size:14px}
+  .name,.badge{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name{font-weight:600}
+  .badge{font-size:12px;color:var(--muted);flex:none;max-width:42%}
+  .timeline{position:relative;height:60px;margin-top:8px}
+  #wave,#seek{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #seek{opacity:0;appearance:none;touch-action:pan-y}
+  #seek::-webkit-slider-thumb{appearance:none;width:0}
+  #seek::-moz-range-thumb{width:0;border:none}
+  .timeline:has(:focus-visible){outline:2px solid #d74a1b;outline-offset:2px}
+  .timeline::after{
+    content:"";position:absolute;top:0;bottom:0;left:var(--progress,0%);
+    width:2px;margin-left:-1px;background:var(--accent);pointer-events:none;
+  }
+  .timeline:has(:disabled)::after{display:none}
+  .timeline:has(:active)::after{box-shadow:0 0 0 3px #f35c2926}
 
   /* 控制条 */
-  .controls{margin-top:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  fieldset{border:none;min-inline-size:0}
+  fieldset:disabled{opacity:.48}
+  .controls{gap:14px}
   .btn{
-    width:42px;height:42px;border-radius:50%;
-    border:1px solid var(--line);background:var(--bg);
-    display:flex;align-items:center;justify-content:center;
-    cursor:pointer;color:var(--fg);transition:background .15s,border-color .15s;
-    flex:0 0 auto;
+    flex:none;display:grid;place-items:center;
+    width:40px;height:40px;border-radius:50%;transition:background .15s,transform .15s;
   }
-  .btn:hover{border-color:#cfcfcf}
-  .btn:active{background:#f6f6f6;transform:scale(.92)}
-  .btn.on{background:#111;border-color:#111;color:#fff}
-  .btn svg{display:block}
-  @keyframes pop{0%{transform:scale(.85)}55%{transform:scale(1.1)}100%{transform:scale(1)}}
-  .play-btn.pop{animation:pop .22s ease}
-  .play-btn{width:50px;height:50px}
-
-  .time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:96px;text-align:center}
-  .time b{color:var(--fg);font-weight:500}
-
-  .volume{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-  .vol-slider{width:84px}
-  /* 增强面板展开/收起动画 */
-  #boostPanel{display:flex;align-items:center;gap:8px;max-height:60px;max-width:240px;opacity:1;overflow:hidden;transition:max-height .22s ease,max-width .22s ease,opacity .22s ease}
-  #boostPanel.collapsed{max-height:0;max-width:0;opacity:0;pointer-events:none}
-  /* 静音时隐藏（带过渡） */
-  .anim-hide{opacity:0!important;max-width:0!important;margin:0!important;pointer-events:none!important;overflow:hidden;transition:opacity .2s ease,max-width .2s ease,margin .2s ease}
-
-  .spacer{flex:1 1 auto}
-
-  .speed{position:relative;flex:0 0 auto}
-  .speed button{
-    font-size:12px;color:var(--fg);border:1px solid var(--line);background:var(--bg);
-    border-radius:999px;padding:8px 14px;cursor:pointer;min-width:58px;
+  .btn:enabled:hover{background:#f0f0ed}
+  .btn:enabled:active,.filebtn:active{transform:scale(.94)}
+  .btn.on{background:#ffede5;color:#be4011}
+  .btn.on:hover{background:#ffe3d6}
+  .play-btn{width:50px;height:50px;background:var(--accent);color:white}
+  .play-btn:enabled:hover{background:#df4916}
+  .time{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .time b{color:var(--fg);font-weight:600}
+  .time span::before{content:" / ";color:#9d9d99;white-space:pre}
+  .volume{margin-left:auto;gap:4px}
+  .vol-slider{
+    width:96px;height:32px;appearance:none;
+    background:linear-gradient(to right,var(--fg) var(--level,100%),var(--track) var(--level,100%)) center/100% 4px no-repeat;
   }
-  .speed button:hover{border-color:#cfcfcf}
-  .speed .menu{
-    position:absolute;bottom:48px;right:0;background:#fff;border:1px solid var(--line);
-    border-radius:12px;padding:6px;display:none;flex-direction:column;gap:2px;min-width:80px;
-    box-shadow:0 8px 30px rgba(0,0,0,.06);
+  .vol-slider::-webkit-slider-thumb{
+    appearance:none;width:13px;height:13px;border-radius:50%;background:var(--fg);border:none;
   }
-  .speed .menu.open{display:flex}
-  .speed .menu div{padding:7px 12px;border-radius:8px;font-size:13px;cursor:pointer;color:var(--fg);text-align:center}
-  .speed .menu div:hover{background:#f6f6f6}
-  .speed .menu div.active{font-weight:600}
+  .vol-slider::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--fg);border:none}
+  .boost-panel{gap:12px;padding-top:14px;margin-top:14px;border-top:1px solid var(--line);font-size:13px}
+  #boost{flex:1;min-width:32px;--level:0%}
+  #boostVal{min-width:3.2em;font-variant-numeric:tabular-nums}
+  .boost-panel label{display:flex;gap:6px;align-items:center;white-space:nowrap;cursor:pointer}
+  .boost-panel input[type=checkbox]{accent-color:var(--fg);width:16px;height:16px}
+  .speed{position:relative}
+  .speed svg{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none}
+  #speed{
+    appearance:none;background:#f4f4f2;border:none;border-radius:10px;
+    font-size:13px;font-weight:600;line-height:20px;padding:8px 27px 8px 12px;
+  }
+  #speed:enabled:hover{background:#ebebe8}
+  .foot{font-size:12px;color:var(--muted);margin:14px 4px 0}
+  .foot span,.help{gap:7px}
+  .help{padding:7px 0}
+  .help:hover{color:var(--fg)}
 
-  /* 滑块统一样式 */
-  input[type=range]{
-    -webkit-appearance:none;appearance:none;height:3px;border-radius:999px;
-    background:var(--track);outline:none;cursor:pointer;
+  /* 全屏保留控制条，缩短横屏时的非视频区域。 */
+  .player.full{width:100%;height:100%;display:flex;flex-direction:column;border:0;border-radius:0}
+  .full .stage{flex:1;min-height:0;aspect-ratio:auto}
+  .full .deck{padding-block:10px}
+  .full .timeline{height:36px}
+  .full .wavewrap{margin-bottom:4px}
+  dialog{
+    width:min(400px,90vw);margin:auto;border:1px solid var(--line);border-radius:20px;
+    padding:20px 24px;color:var(--fg);box-shadow:0 10px 40px #17161020;
   }
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;
-    background:var(--fill);border:none;transition:transform .1s;
+  dialog::backdrop{background:#19191550}
+  .dialog-head{margin-bottom:12px}
+  h2{font-size:18px}
+  dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:16px}
+  dd{text-align:right}
+  kbd{font:inherit;font-size:13px;border-radius:6px;padding:3px 8px;background:#f4f4f2;border:1px solid var(--line)}
+  @media(max-width:680px){
+    body{padding:22px 14px}
+    .topbar{margin-bottom:14px}
+    .brand{font-size:17px;gap:7px}
+    .filebtn{font-size:13px;padding:9px 14px}
+    .deck{padding:14px 16px}
+    .controls{gap:6px}
+    .time{font-size:13px}
+    .vol-slider{width:70px}
+    .play-btn{width:44px;height:44px}
+    .big{font-size:18px}
+    .hint{font-size:12px}
+    .placeholder{margin-top:21px}
+    .timeline{height:46px}
+    .boost-panel{gap:8px;font-size:12px}
   }
-  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
-  input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--fill);border:none}
-
-  .disabled{opacity:.35;pointer-events:none}
-  .foot{margin-top:18px;text-align:center;font-size:11px;color:var(--muted)}
+  @media(max-width:540px){
+    .brand span{display:none}
+    .controls{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px 6px}
+    .volume{grid-column:1/4;grid-row:2;margin:0}
+    #vol{flex:1;min-width:0}
+    #boostToggle{grid-row:2;grid-column:4}
+    .deck{padding:12px}
+    .foot{font-size:11px}
+    .foot span,.help{gap:4px}
+    .meta{font-size:13px}
+    .time{text-align:center}
+    .time.long{font-size:11px;white-space:normal}
+    .time.long span{display:block}
+    .time.long span::before{content:""}
+  }
+  @media(max-width:360px){
+    .controls{gap:6px 2px}
+    .time{font-size:12px}
+    .boost-panel{flex-wrap:wrap}
+    .big{font-size:16px}
+    .foot{margin-inline:0}
+  }
+  @media(max-height:500px){
+    .full .meta{display:none}
+    .full .deck{padding-block:6px}
+    .full .timeline{height:26px;margin:0}
+    .full .boost-panel{margin-top:4px;padding-top:4px}
+    .full .play-btn{width:40px;height:40px}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="topbar">
-    <div class="brand">极简播放器<span class="dot">/ Minimal Player</span></div>
-    <label class="filelabel" for="file">+ 选择文件</label>
-    <input id="file" type="file" accept="video/*,audio/*" hidden>
-  </div>
-
-  <div class="stage" id="stage">
-    <video id="video" class="hidden" playsinline></video>
-    <canvas id="spectrum" class="hidden"></canvas>
-    <div class="placeholder" id="placeholder">
-      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+<main class="app">
+  <header class="topbar">
+    <h1 class="brand">
+      <svg width="29" height="29" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 12v4 M8.5 7v14 M14 3v22 M19.5 9v10 M25 12v4"/>
       </svg>
-      <div class="big" id="phBig">拖入或选择本地媒体</div>
-      <div class="hint" id="phHint">支持 MP4 / WebM / MOV 等视频<br>以及 MP3 / WAV / FLAC / M4A 等音频</div>
-    </div>
-  </div>
-
-  <div class="wavewrap hidden" id="wavewrap">
-    <div class="meta">
-      <span class="name" id="wname">—</span>
-      <span class="badge" id="wbadge">—</span>
-    </div>
-    <canvas id="wave"></canvas>
-  </div>
-
-  <div class="controls disabled" id="controls">
-    <button class="btn play-btn" id="playBtn" title="播放/暂停">
-      <svg id="playIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      极简播放器<span lang="en">Minimal Player</span>
+    </h1>
+    <button class="filebtn" id="chooseBtn">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>
+      选择文件
     </button>
-    <div class="time"><b id="cur">0:00</b> / <span id="dur">0:00</span></div>
+    <input id="file" type="file" accept="video/*,audio/*,.mkv,.m4a,.flac,.opus,.ogg,.webm,.mov" hidden>
+  </header>
 
-    <div class="volume">
-      <button class="btn" id="muteBtn" title="静音" style="width:36px;height:36px">
-        <svg id="volIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 010 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  <section class="player" id="player" aria-label="媒体播放器">
+    <div class="stage" id="stage">
+      <video id="video" hidden playsinline></video>
+      <button class="surface" id="surface">
+        <span class="art" aria-hidden="true">
+          <canvas id="spectrum"></canvas>
+          <span class="record"></span>
+        </span>
+        <span class="placeholder" id="placeholder" aria-live="polite">
+          <span class="big" id="phBig">拖入或点击选择文件</span>
+          <span class="hint" id="phHint">支持 MP4、WebM、MOV、MP3、WAV、FLAC 等格式</span>
+        </span>
       </button>
-      <input type="range" class="vol-slider" id="vol" min="0" max="1" step="0.01" value="1">
     </div>
 
-    <div class="volume" id="boostGroup" title="音量增强开关：打开后显示倍率滑块">
-      <button class="btn" id="boostToggle" title="音量增强：关" style="width:36px;height:36px">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6h4l5 5V4L8 9H4z" stroke="none"/><path d="M16 9.5a4 4 0 010 5" fill="none"/><path d="M19 11v2" fill="none"/></svg>
-      </button>
-      <div id="boostPanel" class="collapsed" style="display:flex;align-items:center;gap:8px">
-        <input type="range" class="vol-slider" id="boost" min="1" max="10" step="0.1" value="1">
-        <span id="boostVal" style="font-size:11px;color:var(--muted);min-width:30px;text-align:left">1.0×</span>
-        <button class="btn on" id="limiterToggle" title="限制器：开" style="width:36px;height:36px">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M6 17l3-5 3 4 3-7 3 5"/></svg>
-        </button>
+    <div class="deck">
+      <div class="wavewrap" id="wavewrap" hidden>
+        <div class="meta">
+          <bdi class="name" id="wname"></bdi>
+          <span class="badge" id="wbadge"></span>
+        </div>
+        <div class="timeline" id="timeline">
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <input type="range" id="seek" min="0" max="1" value="0" step="any" disabled aria-label="播放进度" title="点击或拖动定位">
+        </div>
       </div>
+
+      <fieldset id="controls" disabled aria-label="播放控制">
+        <div class="controls">
+          <button class="btn play-btn" id="playBtn" title="播放（空格）" aria-label="播放">
+            <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8a1 1 0 0 1 1.5-.85l12 7.2a1 1 0 0 1 0 1.7l-12 7.2a1 1 0 0 1-1.5-.85z"/></svg>
+          </button>
+          <div class="time" id="time"><b id="cur">0:00</b><span id="dur">0:00</span></div>
+          <div class="volume">
+            <button class="btn" id="muteBtn" title="静音（M）" aria-label="静音">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 9v6h4l5 4.5v-15L7 9H3z"/><path id="volIcon" d="M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14"/>
+              </svg>
+            </button>
+            <input type="range" class="vol-slider" id="vol" min="0" max="1" step="0.01" value="1" aria-label="音量">
+          </div>
+          <button class="btn" id="boostToggle" title="音量增强" aria-label="音量增强" aria-controls="boostPanel" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8h5m4 0h9M3 16h9m4 0h5"/><circle cx="10" cy="8" r="2.5"/><circle cx="14" cy="16" r="2.5"/>
+            </svg>
+          </button>
+          <div class="speed">
+            <select id="speed" aria-label="播放速度" title="播放速度">
+              <option value="0.5">0.5×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1.0×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2.0×</option>
+              <option value="3">3.0×</option>
+            </select>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+          </div>
+          <button class="btn" id="fsBtn" title="全屏（F）" aria-label="全屏">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path id="fsIcon" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+            </svg>
+          </button>
+        </div>
+        <div class="boost-panel" id="boostPanel" hidden>
+          <label for="boost">音量增强</label>
+          <input type="range" class="vol-slider" id="boost" min="1" max="10" step="0.1" value="1">
+          <output id="boostVal" for="boost">1.0×</output>
+          <label><input type="checkbox" id="limiterToggle" checked>限制器</label>
+        </div>
+      </fieldset>
     </div>
-
-    <div class="spacer"></div>
-
-    <div class="speed">
-      <button id="speedBtn">1.0×</button>
-      <div class="menu" id="speedMenu">
-        <div data-s="0.5">0.5×</div>
-        <div data-s="0.75">0.75×</div>
-        <div data-s="1" class="active">1.0×</div>
-        <div data-s="1.25">1.25×</div>
-        <div data-s="1.5">1.5×</div>
-        <div data-s="2">2.0×</div>
-        <div data-s="3">3.0×</div>
+    <dialog id="shortcuts" aria-labelledby="shortcutsTitle">
+      <div class="dialog-head">
+        <h2 id="shortcutsTitle">键盘快捷键</h2>
+        <form method="dialog">
+          <button class="btn" aria-label="关闭"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+        </form>
       </div>
-    </div>
+      <dl>
+        <dt>播放或暂停</dt><dd><kbd>空格</kbd> / <kbd>K</kbd></dd>
+        <dt>后退或前进 5 秒</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+        <dt>音量增减 5%</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd>
+        <dt>静音或恢复</dt><dd><kbd>M</kbd></dd>
+        <dt>进入或退出全屏</dt><dd><kbd>F</kbd></dd>
+        <dt>快捷键帮助</dt><dd><kbd>?</kbd></dd>
+      </dl>
+    </dialog>
+  </section>
 
-    <button class="btn" id="fsBtn" title="全屏">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  <footer class="foot">
+    <span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
+      </svg>
+      仅在本地播放，文件不会上传
+    </span>
+    <button class="help" id="help" aria-haspopup="dialog">
+      <svg width="18" height="16" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <rect x="1" y="3" width="22" height="14" rx="3"/><path d="M5 7h.1M8.5 7h.1M12 7h.1M15.5 7h.1M19 7h.1M5 10h.1M8.5 10h.1M12 10h.1M15.5 10h.1M19 10h.1M8 13h8"/>
+      </svg>
+      快捷键
     </button>
-  </div>
-
-  <div class="foot">所有文件仅在本地浏览器中处理，不会上传任何服务器。</div>
-</div>
-
+  </footer>
+</main>
 <script>
 (function(){
+  'use strict';
   const $ = id => document.getElementById(id);
-  const fileInput = $('file'), stage = $('stage'), video = $('video'),
-        placeholder = $('placeholder'), wavewrap = $('wavewrap'),
-        wname = $('wname'), wbadge = $('wbadge'), wave = $('wave'),
+  const fileInput = $('file'), player = $('player'), stage = $('stage'), video = $('video'),
+        surface = $('surface'), placeholder = $('placeholder'), wavewrap = $('wavewrap'),
+        wname = $('wname'), wbadge = $('wbadge'), wave = $('wave'), seek = $('seek'),
         controls = $('controls'), playBtn = $('playBtn'), playIcon = $('playIcon'),
         curEl = $('cur'), durEl = $('dur'), vol = $('vol'), muteBtn = $('muteBtn'),
-        volIcon = $('volIcon'), speedBtn = $('speedBtn'), speedMenu = $('speedMenu'),
+        volIcon = $('volIcon'), speed = $('speed'), shortcuts = $('shortcuts'),
         fsBtn = $('fsBtn'), spectrum = $('spectrum'), sctx = spectrum.getContext('2d'),
         boostSlider = $('boost'), boostVal = $('boostVal'), boostToggle = $('boostToggle'),
-        boostPanel = $('boostPanel'), boostGroup = $('boostGroup'), limiterToggle = $('limiterToggle'),
-        phBig = $('phBig'), phHint = $('phHint');
-
-  const PH_TITLE = '拖入或选择本地媒体';
-  const PH_HINT = '支持 MP4 / WebM / MOV 等视频<br>以及 MP3 / WAV / FLAC / M4A 等音频';
+        boostPanel = $('boostPanel'), limiterToggle = $('limiterToggle');
 
   const ctx2d = wave.getContext('2d');
-  let peaks = null;          // Float32Array 波形峰值
-  let objectUrl = null;
-  let isVideo = false;
-  let loadToken = 0;         // 加载序号：用于丢弃过期文件的异步解码结果
-
-  // 实时频谱所需
-  let audioCtx = null, analyser = null, srcNode = null, freqData = null, barPeaks = null, gainNode = null, limiterNode = null;
-  let rafId = null, spectrumMode = false, boost = 1, boostOn = false, limiterOn = true;
-  let speed = 1;             // 倍速：video.load() 会把 playbackRate 重置回 defaultPlaybackRate
+  let peaks = null, previewTime = null;
+  let objectUrl = null, isVideo = false, format = '';
+  let loadToken = 0;
+  let audioCtx, analyser, srcNode, freqData, barPeaks, gainNode, limiterNode;
+  let rafId = null, boostOn = false;
 
   /* ---------- 文件处理 ---------- */
+  $('chooseBtn').addEventListener('click', () => fileInput.click());
+  surface.addEventListener('click', () => {
+    if(objectUrl) togglePlay();
+    else fileInput.click();
+  });
   fileInput.addEventListener('change', e => {
     const f = e.target.files && e.target.files[0];
-    if(f) loadFile(f);
+    if(f){
+      loadFile(f);
+      playBtn.focus({preventScroll:true});
+    }
     fileInput.value = '';   // 清空 value：否则再次选择同一个文件时 change 不会触发
   });
 
@@ -284,130 +400,150 @@
     if(!stage.contains(e.target)) e.preventDefault();
   }));
 
-  const AUDIO_EXT = /\.(mp3|wav|wave|flac|m4a|aac|ogg|oga|opus|wma|aif|aiff|alac|ape)$/i;
   const VIDEO_EXT = /\.(mp4|m4v|webm|mov|mkv|avi|flv|wmv|mpe?g|ts|m2ts|3gp|3g2|ogv|rmvb|vob)$/i;
-  // .mkv 等格式浏览器给不出 MIME，必须回退到扩展名，否则视频会被当成音频隐藏掉画面
-  function detectVideo(file){
-    const type = (file.type || '').toLowerCase();
-    if(type.startsWith('video')) return true;
-    if(type.startsWith('audio')) return false;
-    const name = file.name || '';
-    if(AUDIO_EXT.test(name)) return false;
-    if(VIDEO_EXT.test(name)) return true;
-    return false;                                           // 未知类型按音频处理（至少有声音）
+  function fileFormat(file){
+    const ext = file.name.match(/\.([a-z0-9]{1,8})$/i);
+    const sub = file.type.match(/^(?:video|audio)\/([a-z0-9.+-]+)/i);
+    return (ext?.[1] || sub?.[1] || '未知格式').toUpperCase();
   }
-  function kindLabel(file){
-    const sub = (file.type || '').split('/')[1];
-    if(sub) return sub.toUpperCase();
-    const ext = (file.name.match(/\.[^.]+$/) || [''])[0].replace('.','');
-    return ext ? ext.toUpperCase() : '未知';
+
+  function showMedia(hasPicture){
+    isVideo = hasPicture;
+    video.hidden = !isVideo;
+    surface.hidden = isVideo;
+    wbadge.textContent = (isVideo ? '视频' : '音频') + ' · ' + format;
+    syncSpectrum();
+  }
+
+  function releaseFile(){
+    if(objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = null;
+    pendingWave = null;
+    previewTime = null;
+    stopSpectrum();
+    if(barPeaks) barPeaks.fill(0);
   }
 
   function loadFile(file){
-    const token = ++loadToken;                              // 让更早的解码任务作废
-    if(rafId){ cancelAnimationFrame(rafId); rafId = null; }
-    spectrumMode = false;
-    if(barPeaks) barPeaks.fill(0);
-    if(objectUrl){ URL.revokeObjectURL(objectUrl); }
+    ++loadToken;
+    releaseFile();
     objectUrl = URL.createObjectURL(file);
-    isVideo = detectVideo(file);
-
-    video.classList.toggle('hidden', !isVideo);
-    phBig.textContent = PH_TITLE;                           // 恢复空状态文案（可能被“无法播放”提示改写过）
-    phHint.innerHTML = PH_HINT;
-    placeholder.classList.add('hidden');                    // 已载入文件：空状态提示会与音频频谱叠在一起
-    spectrum.classList.toggle('hidden', isVideo);           // 音频：舞台显示柱状频谱
+    format = fileFormat(file);
+    surface.classList.remove('failed');
+    surface.classList.add('audio');
+    placeholder.hidden = true;
+    wname.textContent = wname.title = file.name;
+    wavewrap.hidden = false;
+    controls.disabled = false;
+    updateVolume();
     video.src = objectUrl;
-
-    wname.textContent = file.name;
-    wbadge.textContent = (isVideo ? '视频' : '音频') + ' · ' + kindLabel(file);
-    wavewrap.classList.remove('hidden');
-    controls.classList.remove('disabled');
-
     video.load();
-    video.defaultPlaybackRate = speed;                      // load() 会把 playbackRate 重置为 defaultPlaybackRate
-    video.playbackRate = speed;
-    setPlayIcon(false);                                     // load() 不会触发 pause 事件，播放中换文件时图标会留在“暂停”状态
-    curEl.textContent = '0:00';                             // 清掉上一个文件残留的进度显示
-    durEl.textContent = '0:00';
-    if(!isVideo) drawSpectrum();                            // 先画静态空闲频谱
-    buildWaveform(file, token);
+    applySpeed();
+    setPlayIcon(false);
+    // 先按 MIME 和后缀布局，随后用实际视频尺寸校正纯音频 MP4、空 MIME 文件等。
+    showMedia(file.type.startsWith('video/') || (!file.type.startsWith('audio/') && VIDEO_EXT.test(file.name)));
+    buildWaveform(file, loadToken);
+    updateDuration();
   }
+
+  video.addEventListener('loadedmetadata', () => {
+    if(!objectUrl || video.error) return;
+    showMedia(video.videoWidth > 0);
+    updateDuration();
+  });
+  video.addEventListener('error', () => {
+    if(!objectUrl || !video.error) return;
+    ++loadToken;
+    releaseFile();
+    setPlayIcon(false);
+    video.hidden = wavewrap.hidden = controls.disabled = true;
+    updateVolume();
+    surface.hidden = placeholder.hidden = false;
+    surface.classList.remove('audio');
+    surface.classList.add('failed');
+    surface.removeAttribute('aria-label');
+    const messages = ['','读取已中止','读取文件时出错','音视频解码失败','浏览器不支持此文件或文件已损坏'];
+    $('phBig').textContent = messages[video.error.code] || '无法播放此文件';
+    $('phHint').textContent = '点击重新选择文件，或拖入其他音频或视频';
+    curEl.textContent = durEl.textContent = '0:00';
+    $('time').classList.remove('long');
+    if(fullscreenElement() === player) toggleFullscreen();
+  });
 
   /* ---------- 波形计算 ---------- */
   // 整轨解码的代价随时长线性上涨（1 小时立体声 48k ≈ 1.3GB PCM）。
   // 实测 34 分钟的视频（530MB）decodeAudioData 跑 75 秒仍未返回，还会把整个文件读进内存；
   // 这类文件直接放弃波形——波形区仍可点击跳转，不影响正常播放。
   const WAVE_MAX_DURATION = 30*60;                  // 秒
-  const WAVE_MAX_BYTES = 256*1024*1024;             // 兜底：拿不到时长时按文件大小判断
+  const WAVE_MAX_BYTES = 256*1024*1024;
+  let pendingWave = null, decodingWave = false;
 
-  function waitMetadata(ms){
-    if(video.readyState >= 1 && isFinite(video.duration) && video.duration > 0) return Promise.resolve();
-    return new Promise(resolve => {
-      let timer = null;
-      const done = () => {
-        clearTimeout(timer);
-        video.removeEventListener('loadedmetadata', done);
-        video.removeEventListener('error', done);
-        resolve();
-      };
-      video.addEventListener('loadedmetadata', done);
-      video.addEventListener('error', done);
-      timer = setTimeout(done, ms);
-    });
+  // decodeAudioData 不能取消。串行处理整轨解码，切换文件时只保留最新的待处理任务。
+  function buildWaveform(file, token){
+    peaks = null;
+    pendingWave = file.size > 0 && file.size <= WAVE_MAX_BYTES ? {file, token} : null;
+    processWaveform();
   }
 
-  async function buildWaveform(file, token){
-    peaks = null;
-    drawWave(0);
-    let ac = null;
+  function canDecodeWave(token){
+    return token === loadToken && !video.error && video.readyState >= 1 &&
+           video.duration > 0 && video.duration <= WAVE_MAX_DURATION;
+  }
+
+  // 元数据可能延迟到达，未知时长时保留可跳转的普通进度条，不冒险读取整个文件。
+  video.addEventListener('loadedmetadata', processWaveform);
+  video.addEventListener('durationchange', processWaveform);
+  async function processWaveform(){
+    if(decodingWave || !pendingWave || !canDecodeWave(pendingWave.token)) return;
+    const {file, token} = pendingWave;
+    pendingWave = null;
+    decodingWave = true;
+    let ac;
     try{
-      if(file.size > WAVE_MAX_BYTES) return;                // 超大文件不碰
-      await waitMetadata(4000);                             // 先拿到时长，再决定值不值得解码
-      if(token !== loadToken) return;
-      if(isFinite(video.duration) && video.duration > WAVE_MAX_DURATION) return;
-      const buf = await file.arrayBuffer();
-      if(token !== loadToken) return;
       const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      const buf = await file.arrayBuffer();
+      if(!canDecodeWave(token)) return;
       ac = new AC();
       const decoded = await ac.decodeAudioData(buf);
-      if(token !== loadToken) return;                       // 期间又换了文件，丢弃本次结果
-      peaks = computePeaks(decoded, 160);                   // 只保留 160 个峰值
-      // 进度必须是 0~1 的比例：其它调用点传的都是 currentTime/duration。
-      // 这里原来传的是 currentTime（秒），解码完成时只要已播过 1 秒以上，
-      // 整条波形就会被画成“已播放”状态，暂停时还会一直错下去（没有 timeupdate 来纠正）。
-      const dur = video.duration;
-      drawWave(dur > 0 && isFinite(dur) ? video.currentTime / dur : 0);
-      // decoded 随作用域释放（3 分钟音频约 66MB）
-    }catch(err){
-      // 解码失败（如部分视频容器音频不可读）则跳过波形
-      if(token !== loadToken) return;
-      peaks = null;
-      drawWave(0);
+      if(!canDecodeWave(token)) return;
+      const result = await computePeaks(decoded, 160, token);
+      if(!result || !canDecodeWave(token)) return;
+      peaks = result;
+      drawWave(currentProgress());
+    }catch{
+      // 无音轨或解码失败时保留普通进度，不把正在播放的进度重置为零。
     }finally{
-      // 必须关闭：解码失败时提前 return 会漏掉 close，累积后新建 AudioContext 会失败
-      if(ac){ try { ac.close(); } catch(e){} ac = null; }
+      if(ac){ try{ await ac.close(); }catch{} }
+      decodingWave = false;
+      processWaveform();
     }
   }
 
-  function computePeaks(audioBuffer, buckets){
-    // 合并所有声道：只读 0 声道时，左声道为空的文件会被画成一条直线
-    const chans = [];
-    for(let c=0;c<audioBuffer.numberOfChannels;c++) chans.push(audioBuffer.getChannelData(c));
-    const block = Math.floor(chans[0].length / buckets) || 1;
+  async function computePeaks(audioBuffer, buckets, token){
+    const {length, numberOfChannels} = audioBuffer;
+    buckets = Math.min(buckets, length);
     const out = new Float32Array(buckets);
-    let max = 0;
-    for(let i=0;i<buckets;i++){
-      let peak = 0;
-      const start = i*block;
-      for(let j=0;j<block;j++){
-        for(let c=0;c<chans.length;c++){
-          const v = Math.abs(chans[c][start+j] || 0);
+    let max = 0, sliceStart = performance.now();
+    for(let c=0;c<numberOfChannels;c++){
+      const data = audioBuffer.getChannelData(c);
+      // 按比例划分区间，最后一段覆盖到文件末尾；跨声道保留最大峰值。
+      for(let i=0;i<buckets;i++){
+        const end = Math.floor((i+1)*length/buckets);
+        let peak = out[i];
+        for(let j=Math.floor(i*length/buckets);j<end;j++){
+          const v = Math.abs(data[j]);
           if(v > peak) peak = v;
         }
+        out[i] = peak;
+        if(peak > max) max = peak;
+        // 长音轨分批扫描，让出主线程处理拖动、播放和换文件。
+        if(performance.now() - sliceStart >= 8){
+          await new Promise(resolve => setTimeout(resolve, 0));
+          if(!canDecodeWave(token)) return null;
+          sliceStart = performance.now();
+        }
       }
-      out[i] = peak;
-      if(peak > max) max = peak;
     }
     if(max > 0){ for(let i=0;i<buckets;i++) out[i] /= max; }
     return out;
@@ -430,50 +566,57 @@
     const barW = (wave.width - gap*(n-1)) / n;
 
     for(let i=0;i<n;i++){
-      const amp = peaks ? peaks[Math.floor(i*total/n)] : 0.12 + 0.1*Math.abs(Math.sin(i));
+      // 窄屏合并多根柱子时取区间最大值，避免跳过短促峰值。
+      let amp = 0;
+      if(peaks){
+        const end = Math.floor((i+1)*total/n);
+        for(let j=Math.floor(i*total/n);j<end;j++) amp = Math.max(amp, peaks[j]);
+      }else{
+        amp = 0.19;
+      }
       const barH = Math.max(2*dpr, amp*(wave.height*0.9));
       const x = i*(barW+gap);
       // 柱子 i 覆盖 [i/n,(i+1)/n]：整根都在播放头左侧才算已播放。
       // 用 (i+1)/n 而不是 i/n，否则进度为 0 时最左边那根也会被点亮。
       const played = (i+1)/n <= (progress||0);
-      ctx2d.fillStyle = played ? '#111111' : '#e2e2e2';
+      ctx2d.fillStyle = played ? '#242421' : '#d4d4cf';
       roundRect(ctx2d, x, mid-barH/2, barW, barH, barW/2);
       ctx2d.fill();
     }
   }
 
-  /* ---------- 实时柱状频谱（绘制在舞台区域） ---------- */
+
+  /* ---------- 音量增强和实时频谱 ---------- */
   function ensureAudioGraph(){
-    if(srcNode) return;                       // MediaElementSource 每个元素只能建一次
+    if(srcNode) return;   // 每个媒体元素只能关联一次 MediaElementSource
     const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
     audioCtx = new AC();
-    srcNode = audioCtx.createMediaElementSource(video);
-    // 音量增强：增益节点 + 限制器，避免过载削波
     gainNode = audioCtx.createGain();
-    gainNode.gain.value = boostOn ? boost : 1;
-    const limiter = audioCtx.createDynamicsCompressor();
-    limiterNode = limiter;
-    limiter.threshold.value = -1;    // -6dB 会让 1.0× 正常播放也被持续压缩，改为只削峰
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.25;
+    gainNode.gain.value = boostOn ? Number(boostSlider.value) : 1;
+    limiterNode = audioCtx.createDynamicsCompressor();
+    limiterNode.threshold.value = -1;
+    limiterNode.knee.value = 0;
+    limiterNode.ratio.value = 20;
+    limiterNode.attack.value = 0.003;
+    limiterNode.release.value = 0.25;
     analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 256;                   // 128 个频点
-    analyser.smoothingTimeConstant = 0.9;      // 提高平滑，减少抖动
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.85;
     freqData = new Uint8Array(analyser.frequencyBinCount);
     barPeaks = new Float32Array(analyser.frequencyBinCount);
-    srcNode.connect(gainNode);
     limiterNode.connect(analyser);
     analyser.connect(audioCtx.destination);
-    applyLimiter();                          // 按 limiterOn 决定增益后是接限制器还是直连
+    applyLimiter();
+    // 先构建处理链，最后再接管原生音频，初始化失败时仍可直接播放。
+    srcNode = audioCtx.createMediaElementSource(video);
+    srcNode.connect(gainNode);
   }
 
-  // 限制器开关：开 → 增益接压缩器；关 → 增益直连（旁路限制器）
   function applyLimiter(){
-    try { gainNode.disconnect(); } catch(e){}
-    if(limiterOn) gainNode.connect(limiterNode);
-    else gainNode.connect(analyser);
+    if(!gainNode) return;
+    gainNode.disconnect();
+    gainNode.connect(limiterToggle.checked ? limiterNode : analyser);
   }
 
   // canvas.width 是无符号整数，赋值会被截断。若拿 clientWidth*dpr 的浮点值去比，
@@ -484,54 +627,68 @@
     if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
   }
 
-  // 频谱画在舞台的 #spectrum 画布上；播放时为实时数据，空闲/暂停时为静态低幅波形
-  function drawSpectrum(){
-    sizeCanvas(spectrum);
+  // 在唱片两侧对称绘制频谱，低频从唱片边缘开始，避免被遮挡。
+  function drawSpectrum(live = false){
+    if(surface.hidden || surface.classList.contains('failed')) return;
+    if(!live) sizeCanvas(spectrum);
     const w = spectrum.width, h = spectrum.height, dpr = devicePixelRatio;
-    sctx.clearRect(0,0,w,h);
     if(!w || !h) return;
-    const total = analyser ? analyser.frequencyBinCount : 128;
-    const gap = 2*dpr;
-    const bins = fitBars(total, w, gap);
-    const barW = (w - gap*(bins-1)) / bins;
-    const live = spectrumMode && analyser;
-    for(let i=0;i<bins;i++){
-      const v = live ? barPeaks[Math.floor(i*total/bins)] : (0.06 + 0.05*Math.abs(Math.sin(i*0.5)));
-      const barH = Math.max(2*dpr, v * h * 0.45);
-      const x = i*(barW+gap);
-      sctx.fillStyle = '#111111';
-      roundRect(sctx, x, h-barH, barW, barH, barW/2);
-      sctx.fill();
+    sctx.clearRect(0,0,w,h);
+    const inner = Math.min(h/2, w*0.32) + 12*dpr;
+    const span = w/2 - inner;
+    const count = Math.max(1, Math.floor(span / (dpr * (live ? 5 : 7))));
+    const barWidth = (live ? 3 : 3.5)*dpr;
+    let bin = 0;
+    for(let i=0;i<count;i++){
+      const x = inner + i*span/count;
+      const t = i/count;
+      let amp;
+      if(live){
+        // 低频分布更密，多频点落在同一根柱子时保留最大值。
+        const end = Math.ceil(Math.pow((i+1)/count, 1.6)*barPeaks.length);
+        amp = barPeaks[bin] || 0;
+        while(bin<end) amp = Math.max(amp, barPeaks[bin++]);
+        sctx.fillStyle = '#292925';
+      }else{
+        const envelope = 0.44 + 0.32*Math.cos(10*t) + 0.22*Math.sin(18*t);
+        amp = (0.12 + Math.abs(envelope)*(0.33 + 0.5*Math.abs(Math.sin(i*1.87))))*(1-t);
+        sctx.fillStyle = 'rgba(84,81,73,' + (0.12 + 0.27*(1-t)) + ')';
+      }
+      const barH = Math.max(barWidth, amp*h*0.93);
+      for(const side of [-1,1]){
+        roundRect(sctx, w/2 + side*x - barWidth/2, (h-barH)/2, barWidth, barH, barWidth/2);
+        sctx.fill();
+      }
     }
   }
 
-  function spectrumLoop(){
-    rafId = null;                                       // 先清空：否则绘制抛错后 rafId 非空，循环再也无法重启
-    if(!spectrumMode || !analyser || video.paused) return;
-    try{
-      analyser.getByteFrequencyData(freqData);
-      const n = freqData.length;
-      for(let i=0;i<n;i++){
-        const t = freqData[i]/255;
-        if(t > barPeaks[i]) barPeaks[i] = t;            // 快速上升
-        else barPeaks[i] = barPeaks[i]*0.88 + t*0.12;   // 缓慢回落，抑制抖动
-      }
-      drawSpectrum();
-    }catch(err){
-      // 单帧绘制失败不应中断整个动画循环
-    }
+  let lastFrame = 0;
+  function spectrumLoop(now){
     rafId = requestAnimationFrame(spectrumLoop);
+    if(now - lastFrame < 1000/30 - 1) return;
+    lastFrame = now;
+    analyser.getByteFrequencyData(freqData);
+    for(let i=0;i<freqData.length;i++){
+      const v = freqData[i]/255;
+      barPeaks[i] = Math.max(v, barPeaks[i]*0.8 + v*0.2);
+    }
+    drawSpectrum(true);
   }
-  function startSpectrum(){
-    spectrumMode = true;
-    if(!rafId) rafId = requestAnimationFrame(spectrumLoop);
-  }
+
   function stopSpectrum(){
-    spectrumMode = false;
-    if(rafId){ cancelAnimationFrame(rafId); rafId = null; }
-    drawSpectrum();                          // 回到静态低幅波形
-    drawWave(video.currentTime/video.duration);
+    if(rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
   }
+
+  function syncSpectrum(){
+    stopSpectrum();
+    if(isVideo || document.hidden) return;
+    drawSpectrum();
+    if(objectUrl && !video.paused && !video.ended && analyser){
+      rafId = requestAnimationFrame(spectrumLoop);
+    }
+  }
+  document.addEventListener('visibilitychange', syncSpectrum);
 
   function roundRect(c,x,y,w,h,r){
     c.beginPath();
@@ -545,165 +702,223 @@
     c.closePath();
   }
 
-  wave.addEventListener('click', e=>{
-    // 不要求 peaks：波形区是页面上唯一的进度条，解码失败或被跳过的文件也必须能点击跳转
-    if(!isFinite(video.duration) || video.duration <= 0) return;
-    const rect = wave.getBoundingClientRect();
-    if(!rect.width) return;
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left)/rect.width));
-    video.currentTime = ratio * video.duration;
+
+  /* ---------- 进度与定位 ---------- */
+  function fmt(seconds){
+    if(!Number.isFinite(seconds) || seconds < 0) return '0:00';
+    const t = Math.floor(seconds);
+    const pad = n => String(n).padStart(2,'0');
+    const m = Math.floor(t/60);
+    return (m < 60 ? m : Math.floor(m/60) + ':' + pad(m%60)) + ':' + pad(t%60);
+  }
+
+  function currentProgress(){
+    if(seek.disabled) return 0;
+    return Math.min(1, (previewTime ?? video.currentTime) / video.duration) || 0;
+  }
+
+  function updateProgress(){
+    if(!objectUrl) return;
+    const position = previewTime ?? video.currentTime;
+    curEl.textContent = fmt(position);
+    if(!seek.disabled){
+      if(previewTime === null) seek.value = position;
+      seek.setAttribute('aria-valuetext', fmt(position) + ' / ' + fmt(video.duration));
+    }
+    const progress = currentProgress();
+    $('timeline').style.setProperty('--progress', (progress*100)+'%');
+    drawWave(progress);
+  }
+
+  function updateDuration(){
+    if(!objectUrl) return;
+    const duration = video.duration;
+    seek.disabled = !(Number.isFinite(duration) && duration > 0);
+    seek.max = seek.disabled ? 1 : duration;
+    durEl.textContent = fmt(duration);
+    $('time').classList.toggle('long', duration >= 3600);
+    updateProgress();
+  }
+
+  function seekTo(time){
+    if(!objectUrl || seek.disabled) return;
+    previewTime = null;
+    video.currentTime = Math.max(0, Math.min(time, video.duration));
+    updateProgress();
+  }
+
+  // 拖动时只预览时间和进度，松开才发起一次真实跳转。
+  seek.addEventListener('input', () => {
+    previewTime = seek.valueAsNumber;
+    updateProgress();
   });
+  seek.addEventListener('change', () => seekTo(seek.valueAsNumber));
+  function cancelPreview(){
+    if(previewTime === null) return;
+    previewTime = null;
+    updateProgress();
+  }
+  seek.addEventListener('pointercancel', cancelPreview);
+  seek.addEventListener('blur', cancelPreview);
+  video.addEventListener('durationchange', updateDuration);
+  video.addEventListener('timeupdate', updateProgress);
+  video.addEventListener('seeked', updateProgress);
 
   /* ---------- 播放控制 ---------- */
+  const playShape = playIcon.innerHTML;
+  function setPlayIcon(playing){
+    playIcon.innerHTML = playing ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : playShape;
+    const label = playing ? '暂停' : '播放';
+    playBtn.title = label + '（空格）';
+    playBtn.setAttribute('aria-label', label);
+    surface.setAttribute('aria-label', label);
+  }
+
   function togglePlay(){
+    if(!objectUrl || video.error) return;
     if(!video.paused){ video.pause(); return; }
-    const p = video.play();
-    // 不支持的编码/容器会让 play() 返回被拒绝的 Promise，不接住就是未捕获拒绝
-    if(p && p.catch) p.catch(err => console.warn('播放失败：', err && err.name, err && err.message));
+    try{
+      ensureAudioGraph();
+      if(audioCtx?.state === 'suspended') audioCtx.resume().catch(console.warn);
+    }catch(err){
+      console.warn('无法初始化音频处理', err);
+    }
+    video.play().catch(err => {
+      if(err.name !== 'AbortError') console.warn('播放失败', err);
+    });
   }
   playBtn.addEventListener('click', togglePlay);
   video.addEventListener('click', togglePlay);
-  video.addEventListener('play', ()=>{
-    setPlayIcon(true);
-    try{
-      ensureAudioGraph();              // 音频/视频都接入音频图（含增益增强）
-      if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    }catch(err){
-      console.warn('音频图初始化失败，降级为直通播放：', err);
-    }
-    if(!isVideo && analyser) startSpectrum();   // 仅音频显示实时柱状频谱
-  });
-  video.addEventListener('pause', ()=>{
-    setPlayIcon(false);
-    if(!isVideo) stopSpectrum();
-  });
-  video.addEventListener('ended', ()=>{
-    setPlayIcon(false);
-    if(!isVideo) stopSpectrum();
-  });
-  // 浏览器解不开的容器/编码：必须给出明确提示，否则舞台上只剩一块黑屏、用户不知道发生了什么
-  video.addEventListener('error', ()=>{
-    if(!video.src || !video.error) return;
-    const code = video.error.code;
-    video.classList.add('hidden');                 // 先藏掉黑底，否则深色提示文字压在黑色上看不见
-    phBig.textContent = code === 4 ? '浏览器不支持这个文件'
-                      : code === 3 ? '音视频解码失败'
-                      : code === 2 ? '读取文件时出错'
-                      : '这个文件无法播放';
-    phHint.innerHTML = '它的封装或编码浏览器解不开<br>可试试 MP4（H.264 + AAC）/ WebM，或 MP3 / WAV / FLAC';
-    placeholder.classList.remove('hidden');
-  });
-  function setPlayIcon(playing){
-    playIcon.innerHTML = playing
-      ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'
-      : '<path d="M8 5v14l11-7z"/>';
-    playBtn.classList.remove('pop');
-    void playBtn.offsetWidth;            // 重置动画，重新触发
-    playBtn.classList.add('pop');
+  function syncPlayback(){
+    if(!objectUrl) return;
+    setPlayIcon(!video.paused && !video.ended);
+    syncSpectrum();
   }
+  ['play','pause','ended'].forEach(event => video.addEventListener(event, syncPlayback));
 
-  function fmt(t){
-    if(!isFinite(t)) return '0:00';
-    t = Math.floor(t);
-    const m = Math.floor(t/60), s = t%60;
-    return m + ':' + String(s).padStart(2,'0');
+  function applySpeed(){
+    video.defaultPlaybackRate = video.playbackRate = Number(speed.value);
   }
-  video.addEventListener('loadedmetadata', ()=> durEl.textContent = fmt(video.duration));
-  video.addEventListener('timeupdate', ()=>{
-    curEl.textContent = fmt(video.currentTime);
-    drawWave(video.currentTime/video.duration);   // 波形区始终显示带进度的音轨波形
-  });
+  speed.addEventListener('change', applySpeed);
 
   /* ---------- 音量 ---------- */
-  vol.addEventListener('input', ()=>{
-    video.volume = parseFloat(vol.value);
-    if(video.volume > 0) video.muted = false;   // 音量>0 取消静音；拖到 0 仅静音不隐藏控件
-    updateVolIcon();
-  });
-  muteBtn.addEventListener('click', ()=>{
-    video.muted = !video.muted;
-    if(!video.muted && video.volume === 0){ video.volume = 1; vol.value = 1; }
-    updateVolIcon();
-  });
-  function updateVolIcon(){
-    const v = video.muted ? 0 : video.volume;
-    volIcon.innerHTML = v === 0
-      ? '<path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 9l5 5M21 9l-5 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
-      : (v < 0.5
-        ? '<path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 10a3 3 0 010 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-        : '<path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 010 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>');
-    applyMuteUI();
-  }
-  // 仅“静音按钮”触发隐藏：音量滑块 + 整个增强组（开关、倍率滑块、限制器开关）；音量拖到 0 不隐藏
-  function applyMuteUI(){
-    const m = video.muted;
-    vol.classList.toggle('anim-hide', m);
-    boostGroup.classList.toggle('anim-hide', m);
-  }
-
-  /* ---------- 音量增强 ---------- */
-  boostSlider.addEventListener('input', ()=>{
-    boost = parseFloat(boostSlider.value);
-    boostVal.textContent = boost.toFixed(1) + '×';
-    if(boostOn && gainNode) gainNode.gain.value = boost;   // 仅开启时实时生效
-  });
-  boostToggle.addEventListener('click', ()=>{
-    boostOn = !boostOn;
-    boostPanel.classList.toggle('collapsed', !boostOn);
-    boostToggle.classList.toggle('on', boostOn);
-    boostToggle.title = '音量增强：' + (boostOn ? '开' : '关');
-    if(gainNode) gainNode.gain.value = boostOn ? boost : 1;
-  });
-  limiterToggle.addEventListener('click', ()=>{
-    limiterOn = !limiterOn;
-    limiterToggle.classList.toggle('on', limiterOn);
-    limiterToggle.title = '限制器：' + (limiterOn ? '开' : '关');
-    if(gainNode) applyLimiter();
-  });
-
-  /* ---------- 倍速 ---------- */
-  speedBtn.addEventListener('click', e=>{ e.stopPropagation(); speedMenu.classList.toggle('open'); });
-  speedMenu.querySelectorAll('div').forEach(item=>{
-    item.addEventListener('click', ()=>{
-      const s = parseFloat(item.dataset.s);
-      speed = s;
-      video.defaultPlaybackRate = s;   // 换文件后 load() 会按这个值恢复倍速
-      video.playbackRate = s;
-      speedBtn.textContent = (Number.isInteger(s) ? s.toFixed(1) : s.toFixed(2)) + '×';
-      speedMenu.querySelectorAll('div').forEach(d=>d.classList.remove('active'));
-      item.classList.add('active');
-      speedMenu.classList.remove('open');
-    });
-  });
-  document.addEventListener('click', ()=> speedMenu.classList.remove('open'));
-
-  /* ---------- 全屏 ---------- */
-  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
-  fsBtn.addEventListener('click', ()=>{
-    if(!fsElement()){
-      const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
-      if(!req) return;
-      const p = req.call(stage);
-      if(p && p.catch) p.catch(err => console.warn('进入全屏失败：', err));
-    } else {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      if(!exit) return;
-      const p = exit.call(document);
-      if(p && p.catch) p.catch(()=>{});
+  function updateVolume(){
+    const muted = video.muted;
+    const level = muted ? 0 : video.volume;
+    const focus = document.activeElement;
+    if(muted && (focus === vol || focus === boostToggle || boostPanel.contains(focus))){
+      muteBtn.focus({preventScroll:true});
     }
-  });
-  ['fullscreenchange','webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, ()=>{
-    const fs = !!fsElement();
-    stage.classList.toggle('full', fs);
-    stage.style.aspectRatio = fs ? 'auto' : '16/9';
-    if(!spectrum.classList.contains('hidden')) drawSpectrum();
-  }));
+    vol.value = video.volume;
+    vol.style.setProperty('--level', (video.volume*100)+'%');
+    vol.setAttribute('aria-valuetext', Math.round(video.volume*100) + '%');
+    volIcon.setAttribute('d', level === 0 ? 'M16 9l6 6M22 9l-6 6'
+      : level < 0.5 ? 'M16 8a6 6 0 0 1 0 8' : 'M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14');
+    const label = level === 0 ? '恢复音量' : '静音';
+    muteBtn.title = label + '（M）';
+    muteBtn.setAttribute('aria-label', label);
+    vol.hidden = muted;
+    boostToggle.hidden = muted || !(window.AudioContext || window.webkitAudioContext);
+    boostPanel.hidden = controls.disabled || muted || !boostOn;
+    boostToggle.setAttribute('aria-expanded', String(!boostPanel.hidden));
+  }
+  let lastVolume = 1;
+  function setVolume(value){
+    if(video.volume > 0) lastVolume = video.volume;
+    video.volume = Math.max(0, Math.min(1, Math.round(value*100)/100));
+    if(video.volume > 0) video.muted = false;
+    updateVolume();
+  }
+  function toggleMute(){
+    if(video.volume === 0) setVolume(lastVolume);
+    else video.muted = !video.muted;
+    updateVolume();
+  }
+  vol.addEventListener('input', () => setVolume(vol.valueAsNumber));
+  muteBtn.addEventListener('click', toggleMute);
+  video.addEventListener('volumechange', updateVolume);
 
-  /* ---------- 自适应重绘 ---------- */
-  window.addEventListener('resize', ()=>{
-    if(!wavewrap.classList.contains('hidden')) drawWave(peaks ? video.currentTime/video.duration : 0);
-    if(!spectrum.classList.contains('hidden')) drawSpectrum();
+  function updateBoost(){
+    const value = boostSlider.valueAsNumber;
+    boostVal.value = value.toFixed(1) + '×';
+    boostSlider.style.setProperty('--level', ((value-1)/9*100)+'%');
+    boostSlider.setAttribute('aria-valuetext', boostVal.value);
+    if(gainNode) gainNode.gain.value = boostOn ? value : 1;
+  }
+  boostSlider.addEventListener('input', updateBoost);
+  boostToggle.addEventListener('click', () => {
+    boostOn = !boostOn;
+    boostToggle.classList.toggle('on', boostOn);
+    updateVolume();
+    updateBoost();
   });
+  limiterToggle.addEventListener('change', applyLimiter);
+
+  /* ---------- 全屏与键盘 ---------- */
+  const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const enter = player.requestFullscreen || player.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  fsBtn.hidden = !enter || !exit;
+
+  async function toggleFullscreen(){
+    if(fsBtn.hidden) return;
+    try{
+      if(fullscreenElement()) await exit.call(document);
+      else await enter.call(player);
+    }catch(err){ console.warn('全屏切换失败', err); }
+  }
+  fsBtn.addEventListener('click', toggleFullscreen);
+  const expandShape = $('fsIcon').getAttribute('d');
+  function updateFullscreen(){
+    const active = fullscreenElement() === player;
+    player.classList.toggle('full', active);
+    const label = active ? '退出全屏' : '全屏';
+    fsBtn.title = label + '（F）';
+    fsBtn.setAttribute('aria-label', label);
+    $('fsIcon').setAttribute('d', active ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : expandShape);
+    redraw();
+  }
+  document.addEventListener('fullscreenchange', updateFullscreen);
+  document.addEventListener('webkitfullscreenchange', updateFullscreen);
+
+  $('help').addEventListener('click', () => shortcuts.showModal());
+  document.addEventListener('keydown', e => {
+    if(e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || shortcuts.open) return;
+    const key = e.key.toLowerCase();
+    if(key === '?'){ shortcuts.showModal(); return; }
+    if(!objectUrl) return;
+    // 滑块、倍速菜单和按钮保留原生键盘操作，进度条按秒定位。
+    if(e.target === seek && ['arrowleft','arrowright','arrowup','arrowdown','home','end'].includes(key)){
+      e.preventDefault();
+      if(key === 'home' || key === 'end') seekTo(key === 'home' ? 0 : video.duration);
+      else seekTo(video.currentTime + (key === 'arrowleft' || key === 'arrowdown' ? -5 : 5));
+      return;
+    }
+    if(e.target.matches('input,select') && key.startsWith('arrow')) return;
+    if(e.target.matches('select,input[type=checkbox]') && key === ' ') return;
+    if(e.target.matches('button') && key === ' ') return;
+    if(e.repeat && [' ','k','m','f'].includes(key)){ e.preventDefault(); return; }
+    switch(key){
+      case ' ': case 'k': togglePlay(); break;
+      case 'arrowleft': seekTo(video.currentTime - 5); break;
+      case 'arrowright': seekTo(video.currentTime + 5); break;
+      case 'arrowup': setVolume(video.volume + 0.05); break;
+      case 'arrowdown': setVolume(video.volume - 0.05); break;
+      case 'm': toggleMute(); break;
+      case 'f': toggleFullscreen(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  function redraw(){
+    if(!wavewrap.hidden) drawWave(currentProgress());
+    if(!surface.hidden) drawSpectrum();
+  }
+  window.addEventListener('resize', redraw);
+  updateVolume();
+  updateBoost();
+  redraw();
 })();
 </script>
 </body>
