@@ -6,6 +6,8 @@
 
 [下载单文件播放器](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/index.html) · [下载完整项目 ZIP](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/Minimal-Player-v0.2.zip) · [查看发布说明](https://github.com/Anan-up/Minimal-Player/releases/tag/v0.2)
 
+**[下载 main 最新代码](https://github.com/Anan-up/Minimal-Player/archive/refs/heads/main.zip)** · 视频全屏时，细进度条悬浮在画面底部，播放期间无操作会自动淡出。移动鼠标或轻触一次即可唤回控件。音频和窗口模式保留原有波形。
+
 ### v0.2 更新
 
 - 拖动波形预览时间，松开后再跳转，减少重复定位。

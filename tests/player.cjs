@@ -79,10 +79,46 @@ test('dropping outside the stage is ignored and a local drop can be controlled i
   await page.keyboard.press('f');
   await page.waitForSelector('#player.full');
   assert(await page.isVisible('#seek'));
+  assert(await page.isVisible('#wave'));
   await page.click('#playBtn');
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0);
   await page.click('#fsBtn');
   await page.waitForSelector('#player.full', {state:'detached'});
+});
+
+test('fullscreen video fills the viewport with a slim, easy-to-seek overlay', async t => {
+  const page = await openPlayer(t);
+  // Use the WAV's real duration and seeking. Only simulate the presence of a video track.
+  await page.locator('#video').evaluate(video => {
+    Object.defineProperty(video, 'videoWidth', {value:640});
+  });
+  await load(page);
+  await page.keyboard.press('f');
+  await page.waitForSelector('#player.full');
+  for(const [width, height, fraction] of [[1280,720,.75], [568,320,.25]]){
+    await page.setViewportSize({width, height});
+    assert.deepEqual(await page.locator('#video').boundingBox(), {x:0, y:0, width, height});
+    assert(await page.isHidden('.meta'));
+    assert(await page.isHidden('#wave'));
+    const rail = await page.locator('.timeline').evaluate(el => getComputedStyle(el, '::before').height);
+    assert.equal(rail, '3px');
+    const seek = await page.locator('#seek').boundingBox();
+    assert(seek.height >= 24 && seek.y + seek.height <= height);
+    // Click above the visible rail to exercise the full hit area.
+    await page.mouse.click(seek.x + seek.width*fraction, seek.y + 4);
+    const progress = await page.locator('#video').evaluate(v => v.currentTime/v.duration);
+    assert(Math.abs(progress - fraction) < .01);
+  }
+  await page.click('#playBtn');
+  await page.mouse.move(100, 100);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.deck')).opacity === '0');
+  assert(await page.locator('#video').evaluate(v => !v.paused));
+  await page.mouse.move(150, 100);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.deck')).opacity === '1');
+  await page.click('#fsBtn');
+  await page.waitForSelector('#player.full', {state:'detached'});
+  assert(await page.isVisible('.meta'));
+  assert(await page.isVisible('#wave'));
 });
 
 test('empty state, invalid file, recovery and reselecting the same file', async t => {

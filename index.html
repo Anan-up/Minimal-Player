@@ -161,7 +161,7 @@
   .help{padding:7px 0}
   .help:hover{color:var(--fg)}
 
-  /* 全屏保留控制条，缩短横屏时的非视频区域。 */
+  /* 音频全屏保留波形和独立控制区。 */
   .player.full{width:100%;height:100%;display:flex;flex-direction:column;border:0;border-radius:0}
   .full .stage{flex:1;min-height:0;aspect-ratio:auto}
   .full .deck{padding-block:10px}
@@ -221,6 +221,51 @@
     .full .timeline{height:26px;margin:0}
     .full .boost-panel{margin-top:4px;padding-top:4px}
     .full .play-btn{width:40px;height:40px}
+  }
+
+  /* 视频全屏时，控制层覆盖在画面上，不改变视频尺寸。 */
+  .full.has-video .deck{
+    --fg:#fff;--muted:#ffffffd9;--track:#ffffff59;--line:#ffffff30;
+    --edge:clamp(16px,2.4vw,36px);
+    position:absolute;inset:auto 0 0;isolation:isolate;color:var(--fg);border:0;
+    padding:0 max(var(--edge),env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));
+    transition:opacity .2s ease;
+  }
+  .full.has-video .deck::before{
+    content:"";position:absolute;inset:-42px 0 0;z-index:-1;pointer-events:none;
+    background:linear-gradient(transparent,#0008 52%,#000b);
+  }
+  .full.has-video.idle .deck{opacity:0;pointer-events:none}
+  .full.has-video.idle video{cursor:none}
+  .full.has-video .meta,.full.has-video #wave{display:none}
+  .full.has-video .wavewrap{margin:0}
+  /* 仅缩小可见轨道，原生滑块仍有足够的触控高度。 */
+  .full.has-video .timeline{height:28px;margin:0}
+  .full.has-video .timeline::before{
+    content:"";position:absolute;inset:0;margin:auto;height:3px;border-radius:2px;
+    background:linear-gradient(to right,var(--accent) var(--progress,0%),var(--track) var(--progress,0%));
+  }
+  .full.has-video .timeline::after{
+    width:9px;height:9px;top:50%;bottom:auto;transform:translate(-50%,-50%);
+    margin:0;border-radius:50%;background:white;
+  }
+  .full.has-video .controls{gap:clamp(4px,1vw,14px)}
+  .full.has-video .btn{width:40px;height:40px;background:none}
+  .full.has-video .btn.on{color:#ff9067}
+  .full.has-video .btn:hover,.full.has-video #speed:hover{background:#ffffff24}
+  .full.has-video .time{font-size:13px}
+  .full.has-video #speed{background:#ffffff16;color-scheme:dark}
+  .full.has-video #speed option{background:#242424}
+  .full.has-video .boost-panel{margin:4px 0 0 auto;padding-top:4px;max-width:360px}
+  .full.has-video :focus-visible{outline:2px solid white;outline-offset:0}
+  @media(min-width:420px) and (max-width:540px){
+    .full.has-video .controls{display:flex}
+    .full.has-video .volume{margin-left:auto}
+    .full.has-video #vol{flex:none;width:54px}
+  }
+  @media(max-height:500px){
+    .full.has-video .deck{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+    .full.has-video .timeline{height:24px}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -409,6 +454,8 @@
 
   function showMedia(hasPicture){
     isVideo = hasPicture;
+    player.classList.toggle('has-video', isVideo);
+    showControls();
     video.hidden = !isVideo;
     surface.hidden = isVideo;
     wbadge.textContent = (isVideo ? '视频' : '音频') + ' · ' + format;
@@ -418,6 +465,8 @@
   function releaseFile(){
     if(objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
+    player.classList.remove('has-video');
+    showControls();
     pendingWave = null;
     previewTime = null;
     stopSpectrum();
@@ -555,6 +604,7 @@
   }
 
   function drawWave(progress){
+    if(player.matches('.full.has-video')) return;
     sizeCanvas(wave);
     ctx2d.clearRect(0,0,wave.width,wave.height);
     if(!wave.width || !wave.height) return;
@@ -788,10 +838,18 @@
     });
   }
   playBtn.addEventListener('click', togglePlay);
-  video.addEventListener('click', togglePlay);
+  video.addEventListener('click', e => {
+    // 触屏上轻触一次唤回控制层，不打断播放。
+    if(e.pointerType === 'touch' && player.classList.contains('idle')){
+      showControls();
+      return;
+    }
+    togglePlay();
+  });
   function syncPlayback(){
     if(!objectUrl) return;
     setPlayIcon(!video.paused && !video.ended);
+    showControls();
     syncSpectrum();
   }
   ['play','pause','ended'].forEach(event => video.addEventListener(event, syncPlayback));
@@ -860,6 +918,25 @@
   const exit = document.exitFullscreen || document.webkitExitFullscreen;
   fsBtn.hidden = !enter || !exit;
 
+  let hideTimer;
+  function showControls(){
+    clearTimeout(hideTimer);
+    player.classList.remove('idle');
+    if(!player.matches('.full.has-video') || video.paused || video.ended) return;
+    hideTimer = setTimeout(() => {
+      if(previewTime === null && !player.querySelector('.deck :active') && !shortcuts.open){
+        player.classList.add('idle');
+      }
+    }, 2400);
+  }
+  player.addEventListener('pointermove', e => {
+    if(e.pointerType !== 'touch' && player.matches('.full.has-video')) showControls();
+  });
+  const deck = player.querySelector('.deck');
+  deck.addEventListener('pointerdown', () => clearTimeout(hideTimer));
+  ['pointerup','pointercancel','focusin','change'].forEach(type => deck.addEventListener(type, showControls));
+  shortcuts.addEventListener('close', showControls);
+
   async function toggleFullscreen(){
     if(fsBtn.hidden) return;
     try{
@@ -872,6 +949,7 @@
   function updateFullscreen(){
     const active = fullscreenElement() === player;
     player.classList.toggle('full', active);
+    showControls();
     const label = active ? '退出全屏' : '全屏';
     fsBtn.title = label + '（F）';
     fsBtn.setAttribute('aria-label', label);
@@ -887,6 +965,7 @@
     const key = e.key.toLowerCase();
     if(key === '?'){ shortcuts.showModal(); return; }
     if(!objectUrl) return;
+    if(player.matches('.full.has-video')) showControls();
     // 滑块、倍速菜单和按钮保留原生键盘操作，进度条按秒定位。
     if(e.target === seek && ['arrowleft','arrowright','arrowup','arrowdown','home','end'].includes(key)){
       e.preventDefault();

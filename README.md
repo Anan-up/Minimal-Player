@@ -22,6 +22,8 @@ Play local audio and video in a single HTML file. Your browser handles decoding 
 
 [Download the player](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/index.html) · [Full project ZIP](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/Minimal-Player-v0.2.zip) · [Release notes](https://github.com/Anan-up/Minimal-Player/releases/tag/v0.2)
 
+**[Latest changes on main](https://github.com/Anan-up/Minimal-Player/archive/refs/heads/main.zip)** · Fullscreen video now uses a slim seek bar over the picture. The controls fade out during playback. Move the pointer or tap once to bring them back. Audio and windowed playback keep the waveform.
+
 ### What's new in v0.2
 
 - Drag the waveform to preview a timestamp. Playback jumps only when you release.

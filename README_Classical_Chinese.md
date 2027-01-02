@@ -6,6 +6,8 @@
 
 [下載單檔播放器](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/index.html) · [下載完整專案 ZIP](https://github.com/Anan-up/Minimal-Player/releases/download/v0.2/Minimal-Player-v0.2.zip) · [版本說明](https://github.com/Anan-up/Minimal-Player/releases/tag/v0.2)
 
+**[下載 main 最新程式碼](https://github.com/Anan-up/Minimal-Player/archive/refs/heads/main.zip)** · 影片全螢幕播放時，細進度條浮於畫面下方，閒置片刻即隱。移動滑鼠或輕觸一次即可喚回控制鈕。音訊與視窗模式仍保留波形。
+
 ### v0.2 更新
 
 - 拖動波形時可預覽時刻，放手後方跳轉。
